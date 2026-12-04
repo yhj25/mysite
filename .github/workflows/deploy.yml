@@ -32,6 +32,11 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: AIzaSyBIfZ_gTgzct3dXBQy4EqJzFdXFqHJQD2I
+          VITE_FIREBASE_AUTH_DOMAIN: mysite-a3e8b.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: mysite-a3e8b
+          VITE_FIREBASE_APP_ID: 1:612645597550:web:a20d5d0a14a4b0304a917f
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
