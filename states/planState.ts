@@ -23,7 +23,7 @@ export class TodoState implements PlanState {
     }
 
     public reopen(plan: StudyPlan): StudyPlan {
-        return { ...plan, status: 'todo' };
+        return plan;
     }
 
     public canEdit(): boolean {
@@ -41,7 +41,7 @@ export class InProgressState implements PlanState {
     }
 
     public start(plan: StudyPlan): StudyPlan {
-        return { ...plan, status: 'in_progress' };
+        return plan;
     }
 
     public complete(plan: StudyPlan): StudyPlan {
@@ -66,8 +66,8 @@ export class CompletedState implements PlanState {
         return 'completed';
     }
 
-    public start(plan: StudyPlan): StudyPlan {
-        throw new Error('완료한 계획은 되돌리기 불가능');
+    public start(_plan: StudyPlan): StudyPlan {
+        throw new Error('완료된 계획은 바로 진행 중으로 전환할 수 없습니다. 재시작 후 진행하세요.');
     }
 
     public complete(plan: StudyPlan): StudyPlan {
