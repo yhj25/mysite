@@ -127,4 +127,11 @@ export class PlanSubjectStore implements PlanSubject {
         this.plans = nextPlans;
         this.notify();
     }
+
+    public updatePlan(updatedPlan: StudyPlan): void {
+        this.plans = this.plans.map((plan) =>
+            plan.id === updatedPlan.id ? updatedPlan : plan
+        );
+        this.notify();
+    }
 }
