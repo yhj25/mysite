@@ -29,7 +29,8 @@ export class PlanSubjectStore implements PlanSubject {
 
     public notify(): void {
         const snapshot = [...this.plans];
-        for (const observer of this.observers) {
+        const targets = [...this.observers];
+        for (const observer of targets) {
             observer.update(snapshot);
         }
     }
