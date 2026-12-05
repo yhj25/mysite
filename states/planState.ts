@@ -9,6 +9,16 @@ export interface PlanState {
     canLogTime(): boolean;
 }
 
+export function createPlanState(status: PlanStatus): PlanState {
+    if (status === 'in_progress') {
+        return new InProgressState();
+    }
+    if (status === 'completed') {
+        return new CompletedState();
+    }
+    return new TodoState();
+}
+
 export class TodoState implements PlanState {
     public getStatus(): PlanStatus {
         return 'todo';
@@ -84,5 +94,61 @@ export class CompletedState implements PlanState {
 
     public canLogTime(): boolean {
         return false;
+    }
+}
+
+export class PlanStateContext {
+    private state: PlanState;
+
+    constructor(status: PlanStatus = 'todo') {
+        this.state = createPlanState(status);
+    }
+
+    public syncStatus(status: PlanStatus): void {
+        this.state = createPlanState(status);
+    }
+
+    public getStatus(): PlanStatus {
+        return this.state.getStatus();
+    }
+
+    public canEdit(): boolean {
+        return this.state.canEdit();
+    }
+
+    public canLogTime(): boolean {
+        return this.state.canLogTime();
+    }
+
+    public start(plan: StudyPlan): StudyPlan {
+        const next = this.state.start(plan);
+        this.syncStatus(next.status);
+        return next;
+    }
+
+    public complete(plan: StudyPlan): StudyPlan {
+        const next = this.state.complete(plan);
+        this.syncStatus(next.status);
+        return next;
+    }
+
+    public reopen(plan: StudyPlan): StudyPlan {
+        const next = this.state.reopen(plan);
+        this.syncStatus(next.status);
+        return next;
+    }
+
+    public logMinutes(plan: StudyPlan, minutes: number): StudyPlan {
+        if (!Number.isFinite(minutes) || minutes <= 0) {
+            throw new Error('학습 시간은 0보다 큰 숫자여야 합니다.');
+        }
+        this.syncStatus(plan.status);
+        if (!this.state.canLogTime()) {
+            throw new Error('완료된 계획에는 학습 시간을 추가할 수 없습니다.');
+        }
+        return {
+            ...plan,
+            actualMinutes: plan.actualMinutes + minutes,
+        };
     }
 }
