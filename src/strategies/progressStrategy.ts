@@ -34,7 +34,7 @@ export class TimeBasedProgressStrategy implements ProgressStrategy {
             (sum, plan) => sum + plan.actualMinutes,
             0
         );
-        return (totalActual / totalTarget) * 100;
+        return Math.round((totalActual / totalTarget) * 100);
     }
 }
 
@@ -51,7 +51,7 @@ export class CountBasedProgressStrategy implements ProgressStrategy {
         const completedCount = filtered.filter(
             (plan) => plan.status === 'completed'
         ).length;
-        return (completedCount / filtered.length) * 100;
+        return Math.round((completedCount / filtered.length) * 100);
     }
 }
 
