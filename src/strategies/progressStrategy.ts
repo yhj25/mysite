@@ -51,7 +51,8 @@ export class CountBasedProgressStrategy implements ProgressStrategy {
         const completedCount = filtered.filter(
             (plan) => plan.status === 'completed'
         ).length;
-        return Math.round((completedCount / filtered.length) * 100);
+        const rate = Math.round((completedCount / filtered.length) * 100);
+        return Math.min(100, rate);
     }
 }
 
