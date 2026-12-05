@@ -67,7 +67,7 @@ export class CompletedState implements PlanState {
     }
 
     public start(plan: StudyPlan): StudyPlan {
-        return plan;
+        throw new Error('완료한 계획은 되돌리기 불가능');
     }
 
     public complete(plan: StudyPlan): StudyPlan {
