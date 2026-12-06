@@ -54,6 +54,21 @@ export interface PlanCollectionAdapter {
     deleteDoc(docPath: string): Promise<void>;
 }
 
+function assertValidOwnerId(ownerId: string): string {
+    const trimmed = ownerId.trim();
+    if (!trimmed) {
+        throw new Error('사용자 ID가 없어 계획 데이터에 접근할 수 없습니다.');
+    }
+    return trimmed;
+}
+
+function normalizeRepositoryError(error: unknown, fallbackMessage: string): Error {
+    if (error instanceof Error) {
+        return new Error(`${fallbackMessage}: ${error.message}`);
+    }
+    return new Error(fallbackMessage);
+}
+
 export class FirestorePlanRepository implements PlanRepository {
     private adapter: PlanCollectionAdapter;
 
@@ -70,29 +85,53 @@ export class FirestorePlanRepository implements PlanRepository {
     }
 
     public async listByOwner(ownerId: string): Promise<StudyPlan[]> {
-        const rows = await this.adapter.listDocs(this.getCollectionPath(ownerId));
-        return rows.map((row) => toStudyPlan(row.id, { ...row.data, ownerId }));
+        const validOwnerId = assertValidOwnerId(ownerId);
+        try {
+            const rows = await this.adapter.listDocs(this.getCollectionPath(validOwnerId));
+            return rows.map((row) => toStudyPlan(row.id, { ...row.data, ownerId: validOwnerId }));
+        } catch (error) {
+            throw normalizeRepositoryError(error, '학습 계획 목록 조회 실패');
+        }
     }
 
     public async create(ownerId: string, plan: StudyPlan): Promise<StudyPlan> {
-        const normalized: StudyPlan = { ...plan, ownerId };
-        await this.adapter.setDoc(
-            this.getDocPath(ownerId, normalized.id),
-            toStudyPlanDocument(normalized)
-        );
-        return normalized;
+        const validOwnerId = assertValidOwnerId(ownerId);
+        const normalized: StudyPlan = { ...plan, ownerId: validOwnerId };
+        try {
+            await this.adapter.setDoc(
+                this.getDocPath(validOwnerId, normalized.id),
+                toStudyPlanDocument(normalized)
+            );
+            return normalized;
+        } catch (error) {
+            throw normalizeRepositoryError(error, '학습 계획 저장 실패');
+        }
     }
 
     public async update(ownerId: string, plan: StudyPlan): Promise<StudyPlan> {
-        const normalized: StudyPlan = { ...plan, ownerId };
-        await this.adapter.setDoc(
-            this.getDocPath(ownerId, normalized.id),
-            toStudyPlanDocument(normalized)
-        );
-        return normalized;
+        const validOwnerId = assertValidOwnerId(ownerId);
+        const normalized: StudyPlan = { ...plan, ownerId: validOwnerId };
+        try {
+            await this.adapter.setDoc(
+                this.getDocPath(validOwnerId, normalized.id),
+                toStudyPlanDocument(normalized)
+            );
+            return normalized;
+        } catch (error) {
+            throw normalizeRepositoryError(error, '학습 계획 수정 실패');
+        }
     }
 
     public async remove(ownerId: string, planId: string): Promise<void> {
-        await this.adapter.deleteDoc(this.getDocPath(ownerId, planId));
+        const validOwnerId = assertValidOwnerId(ownerId);
+        const validPlanId = planId.trim();
+        if (!validPlanId) {
+            throw new Error('삭제할 계획 ID가 올바르지 않습니다.');
+        }
+        try {
+            await this.adapter.deleteDoc(this.getDocPath(validOwnerId, validPlanId));
+        } catch (error) {
+            throw normalizeRepositoryError(error, '학습 계획 삭제 실패');
+        }
     }
 }
