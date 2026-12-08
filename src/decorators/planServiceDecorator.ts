@@ -82,3 +82,32 @@ export class LoggingPlanServiceDecorator extends PlanServiceDecorator {
         return this.runTracked('deletePlan', () => this.inner.deletePlan(planId));
     }
 }
+
+export class SafeMessagePlanServiceDecorator extends PlanServiceDecorator {
+    private normalize<T>(result: PlanCrudResult<T>): PlanCrudResult<T> {
+        if (result.ok) {
+            return result;
+        }
+        return {
+            ok: false,
+            errorMessage:
+                result.errorMessage?.trim() || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        };
+    }
+
+    public override async loadPlans(): Promise<PlanCrudResult<StudyPlan[]>> {
+        return this.normalize(await this.inner.loadPlans());
+    }
+
+    public override async createPlan(plan: StudyPlan): Promise<PlanCrudResult<StudyPlan>> {
+        return this.normalize(await this.inner.createPlan(plan));
+    }
+
+    public override async updatePlan(plan: StudyPlan): Promise<PlanCrudResult<StudyPlan>> {
+        return this.normalize(await this.inner.updatePlan(plan));
+    }
+
+    public override async deletePlan(planId: string): Promise<PlanCrudResult<void>> {
+        return this.normalize(await this.inner.deletePlan(planId));
+    }
+}
