@@ -201,44 +201,42 @@ const handleRetryLoad = async () => {
 <template>
   <section aria-label="학습 계획 관리">
     <p v-if="setupError" role="alert">{{ setupError }}</p>
+
+    <section v-if="!currentUser">
+      <h2>{{ isSignupMode ? '회원가입' : '로그인' }}</h2>
+      <form @submit.prevent="handleAuthSubmit">
+        <input
+            v-model="emailInput"
+            type="email"
+            placeholder="이메일"
+            autocomplete="username"
+            :disabled="authBusy"
+            required
+        />
+        <input
+            v-model="passwordInput"
+            type="password"
+            placeholder="비밀번호"
+            autocomplete="current-password"
+            :disabled="authBusy"
+            required
+        />
+        <button type="submit" :disabled="authBusy">
+          {{ authBusy ? '처리 중...' : isSignupMode ? '회원가입' : '로그인' }}
+        </button>
+        <button type="button" :disabled="authBusy" @click="isSignupMode = !isSignupMode">
+          {{ isSignupMode ? '기존 계정으로 로그인' : '새 계정 만들기' }}
+        </button>
+      </form>
+      <p v-if="authError" role="alert">{{ authError }}</p>
+    </section>
+
+    <div v-else>
+      <span>로그인 계정: {{ currentUser.email ?? currentUser.uid }}</span>
+      <button type="button" :disabled="authBusy" @click="handleLogout">로그아웃</button>
+    </div>
+
     <form @submit.prevent="handleSubmit">
-
-      <p v-if="setupError" role="alert">{{ setupError }}</p>
-
-      <section v-if="!currentUser">
-        <h2>{{ isSignupMode ? '회원가입' : '로그인' }}</h2>
-        <form @submit.prevent="handleAuthSubmit">
-          <input
-              v-model="emailInput"
-              type="email"
-              placeholder="이메일"
-              autocomplete="username"
-              :disabled="authBusy"
-              required
-          />
-          <input
-              v-model="passwordInput"
-              type="password"
-              placeholder="비밀번호"
-              autocomplete="current-password"
-              :disabled="authBusy"
-              required
-          />
-          <button type="submit" :disabled="authBusy">
-            {{ authBusy ? '처리 중...' : isSignupMode ? '회원가입' : '로그인' }}
-          </button>
-          <button type="button" :disabled="authBusy" @click="isSignupMode = !isSignupMode">
-            {{ isSignupMode ? '기존 계정으로 로그인' : '새 계정 만들기' }}
-          </button>
-        </form>
-        <p v-if="authError" role="alert">{{ authError }}</p>
-      </section>
-
-      <div v-else>
-        <span>로그인 계정: {{ currentUser.email ?? currentUser.uid }}</span>
-        <button type="button" :disabled="authBusy" @click="handleLogout">로그아웃</button>
-      </div>
-
       <h2>{{ viewState.editingPlanId ? '학습 계획 수정' : '새 학습 계획 등록' }}</h2>
 
       <div>
@@ -297,7 +295,7 @@ const handleRetryLoad = async () => {
       </div>
 
       <div>
-        <button type="submit" :disabled="viewState.phase === 'loading'">
+        <button type="submit" :disabled="viewState.phase === 'loading' || !currentUser">
           {{
             viewState.phase === 'loading'
                 ? '저장 중...'
