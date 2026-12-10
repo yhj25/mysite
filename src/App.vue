@@ -1,34 +1,185 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
 import {
   PlanAsyncController,
   type PlanAsyncState,
   type PlanDraftForm,
 } from './services/planAsynController';
 import { canModifyCompletedPlan } from './services/planRules';
-import type { PlanServicePort } from './decorators/planServiceDecorator';
+import { StudyPlanCrudService } from './services/planCrudservice';
+import { StudyPlanBuilder } from './builders/studyPlanBuilder';
+import {
+  LoggingPlanServiceDecorator,
+  SafeMessagePlanServiceDecorator,
+  type PlanServicePort,
+} from './decorators/planServiceDecorator';
+import { PlanAuthGuard } from './auth/authGuard';
+import {
+  PlanAuthService,
+  type AuthGateway,
+  type AuthUserSession,
+} from './auth/authService';
+import { FirebasePlanCollectionAdapter } from './repositories/firestorePlanAdapter';
+import {
+  FirestorePlanRepository,
+  type PlanCollectionAdapter,
+} from './repositories/planRepository';
+import { FirebaseClient } from './config/firebaseClient';
 import type { StudyPlan } from './types/studyPlan';
 
-const isloading = computed(() => viewState.value.phase === 'loading');
-const props = defineProps<{
-  service: PlanServicePort;
-  buildPlan: (draft: PlanDraftForm, editingPlanId: string | null) => StudyPlan;
-}>();
+const firebaseClient = FirebaseClient.getInstance();
+const authGuard = new PlanAuthGuard();
+
+function createFirebaseAuthGateway(): AuthGateway {
+  const auth = firebaseClient.auth;
+  if (!auth) {
+    return {
+      onAuthStateChanged(callback) {
+        callback(null);
+        return () => {};
+      },
+      async signInWithEmail() {
+        throw new Error('Firebase Auth가 초기화되지 않았습니다. .env.local 설정을 확인해 주세요.');
+      },
+      async signUpWithEmail() {
+        throw new Error('Firebase Auth가 초기화되지 않았습니다. .env.local 설정을 확인해 주세요.');
+      },
+      async signOut() {},
+    };
+  }
+
+  return {
+    onAuthStateChanged(callback) {
+      return onAuthStateChanged(auth, (firebaseUser) => {
+        callback(
+            firebaseUser
+                ? { uid: firebaseUser.uid, email: firebaseUser.email }
+                : null
+        );
+      });
+    },
+    async signInWithEmail(email: string, password: string): Promise<AuthUserSession> {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      return {
+        uid: credential.user.uid,
+        email: credential.user.email,
+      };
+    },
+    async signUpWithEmail(email: string, password: string): Promise<AuthUserSession> {
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      return {
+        uid: credential.user.uid,
+        email: credential.user.email,
+      };
+    },
+    async signOut(): Promise<void> {
+      await signOut(auth);
+    },
+  };
+}
+
+const fallbackAdapter: PlanCollectionAdapter = {
+  async listDocs() {
+    return [];
+  },
+  async setDoc() {},
+  async deleteDoc() {},
+};
+
+const authService = new PlanAuthService(createFirebaseAuthGateway());
+const collectionAdapter: PlanCollectionAdapter = firebaseClient.db
+    ? new FirebasePlanCollectionAdapter(firebaseClient.db)
+    : fallbackAdapter;
+const repository = new FirestorePlanRepository(collectionAdapter);
+const baseService = new StudyPlanCrudService(repository, authGuard);
+const service: PlanServicePort = new SafeMessagePlanServiceDecorator(
+    new LoggingPlanServiceDecorator(baseService)
+);
+
+const buildPlan = (draft: PlanDraftForm, _editingPlanId: string | null): StudyPlan => {
+  const ownerId = authGuard.requireUid();
+  const builder = new StudyPlanBuilder(ownerId, draft.title.trim())
+      .withPeriod(draft.period)
+      .withTargetMinutes(draft.targetMinutes)
+      .withDueDate(draft.dueDate);
+
+  if (draft.subject.trim()) {
+    builder.withSubject(draft.subject.trim());
+  }
+
+  return builder.build();
+};
 
 const defaultDueDate = new Date().toISOString().slice(0, 10);
-const controller = new PlanAsyncController(props.service, defaultDueDate);
+const controller = new PlanAsyncController(service, defaultDueDate);
 const viewState = ref<PlanAsyncState>(controller.getState());
+const isLoading = computed(() => viewState.value.phase === 'loading');
+const setupError = ref<string | null>(firebaseClient.setupError);
+
+const currentUser = ref<AuthUserSession | null>(authGuard.getUser());
+const emailInput = ref('');
+const passwordInput = ref('');
+const isSignupMode = ref(false);
+const authBusy = ref(false);
+const authError = ref<string | null>(null);
+
+let unsubscribeAuth: (() => void) | null = null;
 
 const sync = (next: PlanAsyncState) => {
   viewState.value = next;
 };
 
 onMounted(async () => {
-  sync(await controller.loadPlans());
+  unsubscribeAuth = authService.subscribe(async (user: AuthUserSession | null) => {
+    currentUser.value = user;
+    authGuard.setUser(user);
+    sync(await controller.loadPlans());
+  });
 });
 
+onUnmounted(() => {
+  unsubscribeAuth?.();
+});
+
+const handleAuthSubmit = async () => {
+  if (authBusy.value) return;
+  authBusy.value = true;
+  authError.value = null;
+  try {
+    if (isSignupMode.value) {
+      await authService.register(emailInput.value, passwordInput.value);
+    } else {
+      await authService.login(emailInput.value, passwordInput.value);
+    }
+    passwordInput.value = '';
+  } catch (error) {
+    authError.value = error instanceof Error ? error.message : '인증 처리 중 오류가 발생했습니다.';
+  } finally {
+    authBusy.value = false;
+  }
+};
+
+const handleLogout = async () => {
+  if (authBusy.value) return;
+  authBusy.value = true;
+  authError.value = null;
+  try {
+    await authService.logout();
+  } catch (error) {
+    authError.value = error instanceof Error ? error.message : '로그아웃 중 오류가 발생했습니다.';
+  } finally {
+    authBusy.value = false;
+  }
+};
+
 const handleSubmit = async () => {
-  sync(await controller.submitDraft(props.buildPlan, defaultDueDate));
+  sync(await controller.submitDraft(buildPlan, defaultDueDate));
 };
 
 const handleEdit = (plan: StudyPlan) => {
@@ -47,10 +198,47 @@ const handleRetryLoad = async () => {
   sync(await controller.loadPlans());
 };
 </script>
-
 <template>
   <section aria-label="학습 계획 관리">
+    <p v-if="setupError" role="alert">{{ setupError }}</p>
     <form @submit.prevent="handleSubmit">
+
+      <p v-if="setupError" role="alert">{{ setupError }}</p>
+
+      <section v-if="!currentUser">
+        <h2>{{ isSignupMode ? '회원가입' : '로그인' }}</h2>
+        <form @submit.prevent="handleAuthSubmit">
+          <input
+              v-model="emailInput"
+              type="email"
+              placeholder="이메일"
+              autocomplete="username"
+              :disabled="authBusy"
+              required
+          />
+          <input
+              v-model="passwordInput"
+              type="password"
+              placeholder="비밀번호"
+              autocomplete="current-password"
+              :disabled="authBusy"
+              required
+          />
+          <button type="submit" :disabled="authBusy">
+            {{ authBusy ? '처리 중...' : isSignupMode ? '회원가입' : '로그인' }}
+          </button>
+          <button type="button" :disabled="authBusy" @click="isSignupMode = !isSignupMode">
+            {{ isSignupMode ? '기존 계정으로 로그인' : '새 계정 만들기' }}
+          </button>
+        </form>
+        <p v-if="authError" role="alert">{{ authError }}</p>
+      </section>
+
+      <div v-else>
+        <span>로그인 계정: {{ currentUser.email ?? currentUser.uid }}</span>
+        <button type="button" :disabled="authBusy" @click="handleLogout">로그아웃</button>
+      </div>
+
       <h2>{{ viewState.editingPlanId ? '학습 계획 수정' : '새 학습 계획 등록' }}</h2>
 
       <div>
@@ -140,7 +328,7 @@ const handleRetryLoad = async () => {
       <p>{{ viewState.errorMessage }}</p>
       <button
           type="button"
-          :disabled="isloading"
+          :disabled="isLoading"
           @click="handleRetryLoad"
       >
         목록 다시 불러오기
