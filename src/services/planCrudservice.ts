@@ -26,7 +26,7 @@ export class StudyPlanCrudService {
             return {
                 ok: false,
                 errorMessage:
-                    error instanceof Error ? error.message : '계획 목록을 불러오지함 .',
+                    error instanceof Error ? error.message : '계획 목록을 불러오기함 .',
             };
         }
     }

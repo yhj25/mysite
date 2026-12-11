@@ -32,6 +32,8 @@ import {
 } from './repositories/planRepository';
 import { FirebaseClient } from './config/firebaseClient';
 import type { StudyPlan } from './types/studyPlan';
+import { PlanStateContext } from './states/planState';
+import { toStudyPlanDocument } from './repositories/planRepository';
 
 const firebaseClient = FirebaseClient.getInstance();
 const authGuard = new PlanAuthGuard();
@@ -192,6 +194,8 @@ const handleSubmit = async () => {
   sync(nextState);
 };
 
+const stateContext = new PlanStateContext();
+
 const handleEdit = (plan: StudyPlan) => {
   sync(controller.startEdit(plan));
 };
@@ -204,6 +208,31 @@ const handleDelete = async (planId: string) => {
   sync(await controller.deletePlan(planId));
 };
 
+
+const handleToggleStatus = async (plan: StudyPlan) => {
+  try {
+    const uid = authGuard.requireUid();
+    stateContext.syncStatus(plan.status);
+    const nextPlan =
+        plan.status === 'completed'
+            ? stateContext.reopen(plan)
+            : stateContext.complete(plan);
+
+    await collectionAdapter.setDoc(
+        `users/${uid}/plans/${nextPlan.id}`,
+        toStudyPlanDocument(nextPlan)
+    );
+
+    sync(await controller.loadPlans());
+  } catch (err) {
+    viewState.value = {
+      ...viewState.value,
+      phase: 'error',
+      errorMessage:
+          err instanceof Error ? err.message : '학습 계획 상태 변경에 실패했습니다.',
+    };
+  }
+};
 const handleRetryLoad = async () => {
   sync(await controller.loadPlans());
 };
@@ -369,6 +398,13 @@ const handleRetryLoad = async () => {
         <span>{{ plan.status }}</span> / <span>{{ plan.targetMinutes }}분</span> /
         <span>마감 {{ plan.dueDate }}</span>
         <div>
+          <button
+              type="button"
+              :disabled="viewState.phase === 'loading'"
+              @click="handleToggleStatus(plan)"
+          >
+            {{ plan.status === 'completed' ? '진행중으로 변경' : '완료 처리' }}
+          </button>
           <button
               type="button"
               :disabled="viewState.phase === 'loading' || !canModifyCompletedPlan(plan)"
