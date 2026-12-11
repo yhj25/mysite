@@ -50,6 +50,7 @@ export class FirebasePlanCollectionAdapter implements PlanCollectionAdapter {
     public async setDoc(docPath: string, data: StudyPlanDocument): Promise<void> {
         const docRef = this.resolveDocRef(docPath);
         await setDoc(docRef, data);
+        console.log('[Firestore setDoc]', docPath, data);
     }
 
     public async deleteDoc(docPath: string): Promise<void> {

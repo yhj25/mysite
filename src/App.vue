@@ -135,6 +135,10 @@ const sync = (next: PlanAsyncState) => {
   viewState.value = next;
 };
 
+const updateDraft = (patch: Partial<PlanDraftForm>) => {
+  sync(controller.setDraft(patch));
+};
+
 onMounted(async () => {
   unsubscribeAuth = authService.subscribe(async (user: AuthUserSession | null) => {
     currentUser.value = user;
@@ -179,7 +183,11 @@ const handleLogout = async () => {
 };
 
 const handleSubmit = async () => {
-  sync(await controller.submitDraft(buildPlan, defaultDueDate));
+  controller.setDraft(viewState.value.draft);
+  console.log('1. handleSubmit 진입!', { user: currentUser.value, draft: viewState.value.draft });
+  const nextState = await controller.submitDraft(buildPlan, defaultDueDate);
+  console.log('2. submitDraft 끝:', nextState);
+  sync(nextState);
 };
 
 const handleEdit = (plan: StudyPlan) => {
@@ -200,8 +208,8 @@ const handleRetryLoad = async () => {
 </script>
 <template>
   <section aria-label="학습 계획 관리">
+    <p v-if="viewState.errorMessage" role="alert">{{ viewState.errorMessage }}</p>
     <p v-if="setupError" role="alert">{{ setupError }}</p>
-
     <section v-if="!currentUser">
       <h2>{{ isSignupMode ? '회원가입' : '로그인' }}</h2>
       <form @submit.prevent="handleAuthSubmit">
@@ -211,6 +219,7 @@ const handleRetryLoad = async () => {
             placeholder="이메일"
             autocomplete="username"
             :disabled="authBusy"
+            @keydown.enter.prevent="handleSubmit"
             required
         />
         <input
@@ -219,6 +228,7 @@ const handleRetryLoad = async () => {
             placeholder="비밀번호"
             autocomplete="current-password"
             :disabled="authBusy"
+            @keydown.enter.prevent="handleSubmit"
             required
         />
         <button type="submit" :disabled="authBusy">
@@ -243,10 +253,12 @@ const handleRetryLoad = async () => {
         <label for="plan-title">제목</label>
         <input
             id="plan-title"
-            v-model="viewState.draft.title"
+            :value="viewState.draft.title"
             type="text"
             :disabled="viewState.phase === 'loading'"
             placeholder="예: TypeScript 제네릭 복습"
+            @input="updateDraft({ title: ($event.target as HTMLInputElement).value })"
+            @keydown.enter.prevent="handleSubmit"
         />
       </div>
 
@@ -257,6 +269,7 @@ const handleRetryLoad = async () => {
             v-model="viewState.draft.subject"
             type="text"
             :disabled="viewState.phase === 'loading'"
+            @keydown.enter.prevent="handleSubmit"
         />
       </div>
 
@@ -280,6 +293,7 @@ const handleRetryLoad = async () => {
             v-model="viewState.draft.dueDate"
             type="date"
             :disabled="viewState.phase === 'loading'"
+            @keydown.enter.prevent="handleSubmit"
         />
       </div>
 
@@ -291,6 +305,7 @@ const handleRetryLoad = async () => {
             type="number"
             min="1"
             :disabled="viewState.phase === 'loading'"
+            @keydown.enter.prevent="handleSubmit"
         />
       </div>
 
