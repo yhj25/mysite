@@ -102,7 +102,7 @@ const service: PlanServicePort = new SafeMessagePlanServiceDecorator(
     new LoggingPlanServiceDecorator(baseService)
 );
 
-const buildPlan = (draft: PlanDraftForm, _editingPlanId: string | null): StudyPlan => {
+const buildPlan = (draft: PlanDraftForm, editingPlanId: string | null): StudyPlan => {
   const ownerId = authGuard.requireUid();
   const builder = new StudyPlanBuilder(ownerId, draft.title.trim())
       .withPeriod(draft.period)
@@ -113,8 +113,10 @@ const buildPlan = (draft: PlanDraftForm, _editingPlanId: string | null): StudyPl
     builder.withSubject(draft.subject.trim());
   }
 
-  return builder.build();
+  const built = builder.build();
+  return editingPlanId ? { ...built, id: editingPlanId } : built;
 };
+
 
 const defaultDueDate = new Date().toISOString().slice(0, 10);
 const controller = new PlanAsyncController(service, defaultDueDate);
