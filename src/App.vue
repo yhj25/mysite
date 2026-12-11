@@ -340,7 +340,6 @@ const handleRetryLoad = async () => {
     </div>
 
     <div v-if="viewState.phase === 'error' && viewState.errorMessage" role="alert">
-      <p>{{ viewState.errorMessage }}</p>
       <button
           type="button"
           :disabled="isLoading"
