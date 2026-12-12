@@ -34,6 +34,11 @@ import { FirebaseClient } from './config/firebaseClient';
 import type { StudyPlan } from './types/studyPlan';
 import { PlanStateContext } from './states/planState';
 import { toStudyPlanDocument } from './repositories/planRepository';
+import {
+  PlanSubjectStore,
+  PlanSummaryObserver,
+  type PlanSummary,
+} from './observer/planObserver';
 
 const firebaseClient = FirebaseClient.getInstance();
 const authGuard = new PlanAuthGuard();
@@ -143,6 +148,16 @@ const filteredPlans = computed(() => {
   }
   return viewState.value.plans.filter((plan) => plan.period === selectedPeriod.value);
 });
+
+const subjectStore = new PlanSubjectStore();
+const summaryObserver = new PlanSummaryObserver();
+subjectStore.register(summaryObserver);
+
+const planSummary = computed<PlanSummary>(() => {
+  subjectStore.setPlans(filteredPlans.value);
+  return summaryObserver.getSummary();
+});
+
 
 let unsubscribeAuth: (() => void) | null = null;
 
@@ -434,43 +449,18 @@ const handleRetryLoad = async () => {
       </button>
     </div>
 
+    <p v-if="planSummary.totalCount > 0">
+      달성률: <strong>{{ planSummary.progressRate }}%</strong>
+      ({{ planSummary.completedCount }} / {{ planSummary.totalCount }} 완료 ·
+      진행중 {{ planSummary.inProgressCount }} · 대기 {{ planSummary.todoCount }})
+    </p>
+
     <p v-if="viewState.plans.length > 0 && filteredPlans.length === 0">
       선택한 기간에 해당하는 학습 계획이 없습니다.
     </p>
 
     <ul v-if="filteredPlans.length > 0">
       <li v-for="plan in filteredPlans" :key="plan.id">
-        <strong>{{ plan.title }}</strong> ({{ plan.subject }} · {{ plan.period }}) —
-        <span>{{ plan.status }}</span> / <span>{{ plan.targetMinutes }}분</span> /
-        <span>마감 {{ plan.dueDate }}</span>
-        <div>
-          <button
-              type="button"
-              :disabled="viewState.phase === 'loading'"
-              @click="handleToggleStatus(plan)"
-          >
-            {{ plan.status === 'completed' ? '진행중으로 변경' : '완료 처리' }}
-          </button>
-          <button
-              type="button"
-              :disabled="viewState.phase === 'loading' || !canModifyCompletedPlan(plan)"
-              @click="handleEdit(plan)"
-          >
-            {{ canModifyCompletedPlan(plan) ? '수정' : '완료됨(수정 불가)' }}
-          </button>
-          <button
-              type="button"
-              :disabled="viewState.phase === 'loading' || !canModifyCompletedPlan(plan)"
-              @click="handleDelete(plan.id)"
-          >
-            삭제
-          </button>
-        </div>
-      </li>
-    </ul>
-
-    <ul v-if="filteredPlans.length > 0">
-      <li v-for="plan in viewState.plans" :key="plan.id">
         <strong>{{ plan.title }}</strong> ({{ plan.subject }} · {{ plan.period }}) —
         <span>{{ plan.status }}</span> / <span>{{ plan.targetMinutes }}분</span> /
         <span>마감 {{ plan.dueDate }}</span>
