@@ -133,6 +133,17 @@ const isSignupMode = ref(false);
 const authBusy = ref(false);
 const authError = ref<string | null>(null);
 
+type PeriodFilter = 'all' | 'daily' | 'weekly' | 'monthly';
+
+const selectedPeriod = ref<PeriodFilter>('all');
+
+const filteredPlans = computed(() => {
+  if (selectedPeriod.value === 'all') {
+    return viewState.value.plans;
+  }
+  return viewState.value.plans.filter((plan) => plan.period === selectedPeriod.value);
+});
+
 let unsubscribeAuth: (() => void) | null = null;
 
 const sync = (next: PlanAsyncState) => {
