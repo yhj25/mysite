@@ -403,7 +403,73 @@ const handleRetryLoad = async () => {
       등록된 학습 계획이 아직 없습니다. 위 폼에서 첫 계획을 추가해 보세요.
     </p>
 
-    <ul v-if="viewState.plans.length > 0">
+    <div v-if="viewState.plans.length > 0" role="group" aria-label="기간별 필터">
+      <button
+          type="button"
+          :aria-pressed="selectedPeriod === 'all'"
+          @click="selectedPeriod = 'all'"
+      >
+        전체 ({{ viewState.plans.length }})
+      </button>
+      <button
+          type="button"
+          :aria-pressed="selectedPeriod === 'daily'"
+          @click="selectedPeriod = 'daily'"
+      >
+        일간
+      </button>
+      <button
+          type="button"
+          :aria-pressed="selectedPeriod === 'weekly'"
+          @click="selectedPeriod = 'weekly'"
+      >
+        주간
+      </button>
+      <button
+          type="button"
+          :aria-pressed="selectedPeriod === 'monthly'"
+          @click="selectedPeriod = 'monthly'"
+      >
+        월간
+      </button>
+    </div>
+
+    <p v-if="viewState.plans.length > 0 && filteredPlans.length === 0">
+      선택한 기간에 해당하는 학습 계획이 없습니다.
+    </p>
+
+    <ul v-if="filteredPlans.length > 0">
+      <li v-for="plan in filteredPlans" :key="plan.id">
+        <strong>{{ plan.title }}</strong> ({{ plan.subject }} · {{ plan.period }}) —
+        <span>{{ plan.status }}</span> / <span>{{ plan.targetMinutes }}분</span> /
+        <span>마감 {{ plan.dueDate }}</span>
+        <div>
+          <button
+              type="button"
+              :disabled="viewState.phase === 'loading'"
+              @click="handleToggleStatus(plan)"
+          >
+            {{ plan.status === 'completed' ? '진행중으로 변경' : '완료 처리' }}
+          </button>
+          <button
+              type="button"
+              :disabled="viewState.phase === 'loading' || !canModifyCompletedPlan(plan)"
+              @click="handleEdit(plan)"
+          >
+            {{ canModifyCompletedPlan(plan) ? '수정' : '완료됨(수정 불가)' }}
+          </button>
+          <button
+              type="button"
+              :disabled="viewState.phase === 'loading' || !canModifyCompletedPlan(plan)"
+              @click="handleDelete(plan.id)"
+          >
+            삭제
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <ul v-if="filteredPlans.length > 0">
       <li v-for="plan in viewState.plans" :key="plan.id">
         <strong>{{ plan.title }}</strong> ({{ plan.subject }} · {{ plan.period }}) —
         <span>{{ plan.status }}</span> / <span>{{ plan.targetMinutes }}분</span> /
