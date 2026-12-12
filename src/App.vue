@@ -38,7 +38,7 @@ import {
   PlanSubjectStore,
   PlanSummaryObserver,
   type PlanSummary,
-} from './observer/planObserver';
+} from './observers/planObserver';
 
 const firebaseClient = FirebaseClient.getInstance();
 const authGuard = new PlanAuthGuard();
