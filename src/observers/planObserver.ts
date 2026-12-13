@@ -75,28 +75,6 @@ export class ProgressRateObserver implements PlanObserver {
     }
 }
 
-export class CompletionCelebrationObserver implements PlanObserver {
-    private celebratedIds: Set<string>;
-    private messages: string[];
-
-    constructor() {
-        this.celebratedIds = new Set<string>();
-        this.messages = [];
-    }
-
-    public update(plans: StudyPlan[]): void {
-        for (const plan of plans) {
-            if (plan.status === 'completed' && !this.celebratedIds.has(plan.id)) {
-                this.celebratedIds.add(plan.id);
-            }
-        }
-    }
-
-    public getMessages(): string[] {
-        return [...this.messages];
-    }
-}
-
 export class PlanSubjectStore implements PlanSubject {
     private plans: StudyPlan[];
     private observers: Set<PlanObserver>;
