@@ -223,12 +223,34 @@ const getCurrentMinDueDate = (): string => formatLocalDate(new Date());
 
 
 const handleSubmit = async () => {
+  dueDateError.value = null;
+  const minDueDate = getCurrentMinDueDate();
+
+  if (viewState.value.draft.dueDate && viewState.value.draft.dueDate < minDueDate) {
+    dueDateError.value = `현재 시점 기준 과거 날짜(${viewState.value.draft.dueDate})는 마감일로 설정할 수 없습니다. ${minDueDate} 이후로 선택해 주세요.`;
+    return;
+  }
+
   controller.setDraft(viewState.value.draft);
   console.log('1. handleSubmit 진입!', { user: currentUser.value, draft: viewState.value.draft });
-  const nextState = await controller.submitDraft(buildPlan, defaultDueDate);
+  const nextState = await controller.submitDraft(buildPlan, minDueDate);
   console.log('2. submitDraft 끝:', nextState);
   sync(nextState);
 };
+
+const dueDateInputRef = ref<HTMLInputElement | null>(null);
+
+const openDueDatePicker = () => {
+  const input = dueDateInputRef.value;
+  if (!input || input.disabled) return;
+
+  if (typeof input.showPicker === 'function') {
+    input.showPicker();
+  } else {
+    input.focus();
+  }
+};
+
 
 const stateContext = new PlanStateContext();
 
@@ -398,14 +420,33 @@ const handleRetryLoad = async () => {
 
           <div class="field-group">
             <label class="field-label" for="plan-due-date">마감일</label>
-            <input
-                id="plan-due-date"
-                v-model="viewState.draft.dueDate"
-                class="cloud-input"
-                type="date"
-                :disabled="viewState.phase === 'loading'"
-                @keydown.enter.prevent="handleSubmit"
-            />
+            <div class="date-input-wrap">
+              <input
+                  ref="dueDateInputRef"
+                  id="plan-due-date"
+                  v-model="viewState.draft.dueDate"
+                  class="cloud-input date-input"
+                  type="date"
+                  :min="getCurrentMinDueDate()"
+                  :aria-invalid="!!dueDateError"
+                  :aria-describedby="dueDateError ? 'due-date-error' : undefined"
+                  :disabled="viewState.phase === 'loading'"
+                  @change="dueDateError = null"
+                  @keydown.enter.prevent="handleSubmit"
+              />
+              <button
+                  type="button"
+                  class="calendar-trigger-btn"
+                  aria-label="마감일 달력 열기"
+                  :disabled="viewState.phase === 'loading'"
+                  @click="openDueDatePicker"
+              >
+                📅
+              </button>
+            </div>
+            <p v-if="dueDateError" id="due-date-error" class="field-error" role="alert">
+              {{ dueDateError }}
+            </p>
           </div>
 
           <div class="field-group">
@@ -669,7 +710,7 @@ const handleRetryLoad = async () => {
 .cloud-card {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
-  border: 1.5px solid #d8ecff;
+  border: 2px solid #d8ecff;
   border-radius: 26px;
   padding: 22px 24px;
   box-shadow:
