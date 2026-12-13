@@ -210,6 +210,18 @@ const handleLogout = async () => {
   }
 };
 
+const dueDateError = ref<string | null>(null);
+
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getCurrentMinDueDate = (): string => formatLocalDate(new Date());
+
+
 const handleSubmit = async () => {
   controller.setDraft(viewState.value.draft);
   console.log('1. handleSubmit 진입!', { user: currentUser.value, draft: viewState.value.draft });
