@@ -6,7 +6,7 @@ export interface PlanRuleEvaluation {
     warnings: string[];
 }
 
-export const DAILY_OVERLOAD_MINUTES = 480;
+const DAILY_OVERLOAD_MINUTES = 480;
 
 export function validatePlanInput(title: string, targetMinutes: number): string[] {
     const errors: string[] = [];
@@ -43,17 +43,17 @@ export function evaluatePlanRules(
             plan.dueDate === candidate.dueDate &&
             plan.title.trim().toLowerCase() === normalizedTitle
     );
-    if (isDuplicate) {
-        warnings.push('같은 날짜에 동일한 제목의 학습 계획 중복');
-    }
 
     const sameDayMinutes = existingPlans
         .filter((plan) => plan.id !== candidate.id && plan.dueDate === candidate.dueDate)
         .reduce((sum, plan) => sum + plan.targetMinutes, 0);
+    if (isDuplicate) {
+        warnings.push('같은 날짜에 동일한 제목의 학습 계획 중복');
+    }
 
     if (sameDayMinutes + candidate.targetMinutes > DAILY_OVERLOAD_MINUTES) {
         warnings.push(
-            `하루 목표 학습 시간이 ${DAILY_OVERLOAD_MINUTES}분을 초과 일정을 나누는 것을 추천!`
+            `하루 목표 학습 시간이 ${DAILY_OVERLOAD_MINUTES}분을 초과.`
         );
     }
 
