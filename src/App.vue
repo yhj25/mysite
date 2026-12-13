@@ -1159,3 +1159,61 @@ const handleRetryLoad = async () => {
   }
 }
 </style>
+<style scoped>
+/* 기존 하늘/구름 테마 및 카드/버튼 스타일들 ... */
+
+.date-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.date-input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+/* 브라우저 기본 캘린더 아이콘이 겹쳐 보이지 않도록 숨김 */
+.date-input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  width: 40px;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* 입력창 오른쪽 끝 안쪽에 자리 잡는 버튼 */
+.calendar-trigger-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.calendar-trigger-btn:hover:not(:disabled) {
+  background: #e6f3ff;
+  transform: translateY(-50%) scale(1.06);
+}
+
+.calendar-trigger-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+</style>
