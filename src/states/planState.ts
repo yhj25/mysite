@@ -76,8 +76,8 @@ export class CompletedState implements PlanState {
         return 'completed';
     }
 
-    public start(_plan: StudyPlan): StudyPlan {
-        throw new Error('완료된 계획은 바로 진행 중으로 전환할 수 없습니다. 재시작 후 진행하세요.');
+    public start(plan: StudyPlan): StudyPlan {
+        return plan;
     }
 
     public complete(plan: StudyPlan): StudyPlan {
@@ -141,10 +141,6 @@ export class PlanStateContext {
     public logMinutes(plan: StudyPlan, minutes: number): StudyPlan {
         if (!Number.isFinite(minutes) || minutes <= 0) {
             throw new Error('학습 시간은 0보다 큰 숫자여야 합니다.');
-        }
-        this.syncStatus(plan.status);
-        if (!this.state.canLogTime()) {
-            throw new Error('완료된 계획에는 학습 시간을 추가할 수 없습니다.');
         }
         return {
             ...plan,
