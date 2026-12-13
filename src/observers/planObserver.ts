@@ -88,7 +88,6 @@ export class CompletionCelebrationObserver implements PlanObserver {
         for (const plan of plans) {
             if (plan.status === 'completed' && !this.celebratedIds.has(plan.id)) {
                 this.celebratedIds.add(plan.id);
-                this.messages.push(`"${plan.title}" 완료를 축하합니다!`);
             }
         }
     }
