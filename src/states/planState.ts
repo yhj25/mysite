@@ -139,6 +139,10 @@ export class PlanStateContext {
     }
 
     public logMinutes(plan: StudyPlan, minutes: number): StudyPlan {
+        this.syncStatus(plan.status);
+        if (!this.state.canLogTime()) {
+            throw new Error('완료된 학습 계획에는 학습 시간을 기록할 수 없습니다.');
+        }
         if (!Number.isFinite(minutes) || minutes <= 0) {
             throw new Error('학습 시간은 0보다 큰 숫자여야 합니다.');
         }

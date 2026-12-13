@@ -33,7 +33,6 @@ import {
 import { FirebaseClient } from './config/firebaseClient';
 import type { StudyPlan } from './types/studyPlan';
 import { PlanStateContext } from './states/planState';
-import { toStudyPlanDocument } from './repositories/planRepository';
 import {
   PlanSubjectStore,
   PlanSummaryObserver,
@@ -232,9 +231,7 @@ const handleSubmit = async () => {
   }
 
   controller.setDraft(viewState.value.draft);
-  console.log('1. handleSubmit 진입!', { user: currentUser.value, draft: viewState.value.draft });
   const nextState = await controller.submitDraft(buildPlan, minDueDate);
-  console.log('2. submitDraft 끝:', nextState);
   sync(nextState);
 };
 
@@ -266,33 +263,50 @@ const handleDelete = async (planId: string) => {
   sync(await controller.deletePlan(planId));
 };
 
-const handleToggleStatus = async (plan: StudyPlan) => {
-  try {
-    const uid = authGuard.requireUid();
-    stateContext.syncStatus(plan.status);
-    const nextPlan =
-        plan.status === 'completed'
-            ? stateContext.reopen(plan)
-            : stateContext.complete(plan);
-
-    await collectionAdapter.setDoc(
-        `users/${uid}/plans/${nextPlan.id}`,
-        toStudyPlanDocument(nextPlan)
-    );
-
-    sync(await controller.loadPlans());
-  } catch (err) {
-    viewState.value = {
-      ...viewState.value,
-      phase: 'error',
-      errorMessage:
-          err instanceof Error ? err.message : '학습 계획 상태 변경에 실패했습니다.',
-    };
-  }
-};
-
 const handleRetryLoad = async () => {
   sync(await controller.loadPlans());
+};
+
+const handleToggleStatus = async (plan: StudyPlan) => {
+  if (viewState.value.phase === 'loading') return;
+
+  stateContext.syncStatus(plan.status);
+  const nextPlan =
+      plan.status === 'completed'
+          ? stateContext.reopen(plan)
+          : stateContext.complete(plan);
+
+  const prevDraft = viewState.value.draft;
+  const prevEditingId = viewState.value.editingPlanId;
+
+  // nextPlan의 값으로 임시 초안을 맞추고 기존 수정 상태는 유지
+  controller.setDraft({
+    title: nextPlan.title,
+    subject: nextPlan.subject,
+    period: nextPlan.period,
+    dueDate: nextPlan.dueDate,
+    targetMinutes: nextPlan.targetMinutes,
+  });
+
+  const resultState = await controller.submitDraft(
+      () => nextPlan,
+      defaultDueDate
+  );
+
+  controller.setDraft(prevDraft);
+  if (prevEditingId && resultState.phase === 'success') {
+    const editingTarget = resultState.plans.find((p) => p.id === prevEditingId);
+    if (editingTarget) {
+      sync(controller.startEdit(editingTarget));
+      return;
+    }
+  }
+
+  sync({
+    ...resultState,
+    editingPlanId: resultState.phase === 'error' ? prevEditingId : resultState.editingPlanId,
+    draft: resultState.phase === 'error' ? prevDraft : resultState.draft,
+  });
 };
 </script>
 
@@ -1158,9 +1172,6 @@ const handleRetryLoad = async () => {
     justify-content: flex-start;
   }
 }
-</style>
-<style scoped>
-/* 기존 하늘/구름 테마 및 카드/버튼 스타일들 ... */
 
 .date-input-wrap {
   position: relative;
@@ -1174,7 +1185,6 @@ const handleRetryLoad = async () => {
   padding-right: 44px;
 }
 
-/* 브라우저 기본 캘린더 아이콘이 겹쳐 보이지 않도록 숨김 */
 .date-input::-webkit-calendar-picker-indicator {
   opacity: 0;
   position: absolute;
