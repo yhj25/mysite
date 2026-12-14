@@ -43,10 +43,6 @@ export interface ActivityLogEntry {
 export class LoggingPlanServiceDecorator extends PlanServiceDecorator {
     private logs: ActivityLogEntry[] = [];
 
-    public getLogs(): ActivityLogEntry[] {
-        return this.logs.map((entry) => ({ ...entry }));
-    }
-
     private async runTracked<T>(
         action: ActivityLogEntry['action'],
         fn: () => Promise<PlanCrudResult<T>>

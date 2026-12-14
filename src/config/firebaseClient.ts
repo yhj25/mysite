@@ -40,5 +40,3 @@ export class FirebaseClient {
         return FirebaseClient.instance;
     }
 }
-
-export const firebaseClient = FirebaseClient.getInstance();
