@@ -38,6 +38,11 @@ import {
   PlanSummaryObserver,
   type PlanSummary,
 } from './observers/planObserver';
+import {
+  CountBasedProgressStrategy,
+  ProgressContext,
+} from './strategies/progressStrategy';
+
 
 const firebaseClient = FirebaseClient.getInstance();
 const authGuard = new PlanAuthGuard();
@@ -151,11 +156,6 @@ const subjectStore = new PlanSubjectStore();
 const summaryObserver = new PlanSummaryObserver();
 subjectStore.register(summaryObserver);
 
-const planSummary = computed<PlanSummary>(() => {
-  subjectStore.setPlans(filteredPlans.value);
-  return summaryObserver.getSummary();
-});
-
 let unsubscribeAuth: (() => void) | null = null;
 
 const sync = (next: PlanAsyncState) => {
@@ -220,7 +220,6 @@ const formatLocalDate = (date: Date): string => {
 
 const getCurrentMinDueDate = (): string => formatLocalDate(new Date());
 
-
 const handleSubmit = async () => {
   dueDateError.value = null;
   const minDueDate = getCurrentMinDueDate();
@@ -248,7 +247,6 @@ const openDueDatePicker = () => {
   }
 };
 
-
 const stateContext = new PlanStateContext();
 
 const handleEdit = (plan: StudyPlan) => {
@@ -270,44 +268,45 @@ const handleRetryLoad = async () => {
 const handleToggleStatus = async (plan: StudyPlan) => {
   if (viewState.value.phase === 'loading') return;
 
+  viewState.value = {
+    ...viewState.value,
+    phase: 'loading',
+    errorMessage: null,
+  };
+
   stateContext.syncStatus(plan.status);
   const nextPlan =
       plan.status === 'completed'
           ? stateContext.reopen(plan)
           : stateContext.complete(plan);
 
-  const prevDraft = viewState.value.draft;
-  const prevEditingId = viewState.value.editingPlanId;
-
-  // nextPlan의 값으로 임시 초안을 맞추고 기존 수정 상태는 유지
-  controller.setDraft({
-    title: nextPlan.title,
-    subject: nextPlan.subject,
-    period: nextPlan.period,
-    dueDate: nextPlan.dueDate,
-    targetMinutes: nextPlan.targetMinutes,
-  });
-
-  const resultState = await controller.submitDraft(
-      () => nextPlan,
-      defaultDueDate
-  );
-
-  controller.setDraft(prevDraft);
-  if (prevEditingId && resultState.phase === 'success') {
-    const editingTarget = resultState.plans.find((p) => p.id === prevEditingId);
-    if (editingTarget) {
-      sync(controller.startEdit(editingTarget));
-      return;
-    }
+  const result = await service.updatePlan(nextPlan);
+  if (!result.ok || !result.data) {
+    viewState.value = {
+      ...viewState.value,
+      phase: 'error',
+      errorMessage: result.errorMessage ?? '학습 계획 상태 변경에 실패했습니다.',
+    };
+    return;
   }
 
-  sync({
-    ...resultState,
-    editingPlanId: resultState.phase === 'error' ? prevEditingId : resultState.editingPlanId,
-    draft: resultState.phase === 'error' ? prevDraft : resultState.draft,
-  });
+  sync(await controller.loadPlans());
 };
+
+const progressContext = new ProgressContext(new CountBasedProgressStrategy());
+
+const planSummary = computed<PlanSummary>(() => {
+  subjectStore.setPlans(filteredPlans.value);
+  const baseSummary = summaryObserver.getSummary();
+  const progressRate = progressContext.calculate(
+      viewState.value.plans,
+      selectedPeriod.value
+  );
+  return {
+    ...baseSummary,
+    progressRate,
+  };
+});
 </script>
 
 <template>
@@ -603,7 +602,6 @@ const handleToggleStatus = async (plan: StudyPlan) => {
           </div>
         </div>
       </section>
-
       <p
           v-if="viewState.plans.length > 0 && filteredPlans.length === 0"
           class="feedback-banner feedback-info"
@@ -800,7 +798,7 @@ const handleToggleStatus = async (plan: StudyPlan) => {
   width: 100%;
   padding: 12px 16px;
   border-radius: 18px;
-  border: 1.5px solid #cde6fc;
+  border: 2px solid #cde6fc;
   background: #f8fcff;
   color: #1f405e;
   font-size: 0.95rem;
@@ -828,6 +826,7 @@ const handleToggleStatus = async (plan: StudyPlan) => {
 
 .form-actions {
   margin-top: 16px;
+  justify-content: center;
 }
 
 .pill-btn {
@@ -925,7 +924,7 @@ const handleToggleStatus = async (plan: StudyPlan) => {
 .feedback-error {
   background: #fff0f3;
   color: #9e233b;
-  border: 1.5px solid #ffb8c6;
+  border: 2px solid #ffb8c6;
   border-left: 6px solid #e04863;
 }
 
@@ -937,7 +936,7 @@ const handleToggleStatus = async (plan: StudyPlan) => {
 .feedback-warn {
   background: #fff9e6;
   color: #7c5809;
-  border: 1.5px solid #ffe08a;
+  border: 2px solid #ffe08a;
   border-left: 6px solid #f0b429;
 }
 
@@ -949,7 +948,7 @@ const handleToggleStatus = async (plan: StudyPlan) => {
 .feedback-info {
   background: #eef8ff;
   color: #245682;
-  border: 1.5px solid #bfe2ff;
+  border: 2px solid #bfe2ff;
   border-left: 6px solid #57afff;
 }
 
@@ -990,7 +989,7 @@ const handleToggleStatus = async (plan: StudyPlan) => {
 }
 
 .chip-btn {
-  border: 1.5px solid #cfe8ff;
+  border: 2px solid #cfe8ff;
   background: #f5faff;
   color: #36658f;
   border-radius: 999px;
